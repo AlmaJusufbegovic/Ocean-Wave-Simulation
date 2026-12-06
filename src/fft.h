@@ -4,6 +4,7 @@
 #include <cmath>
 #include <utility>
 #include <algorithm>
+#include <map>
 
 using cd = std::complex<float>;
 constexpr float PI = 3.14159265358979f;
@@ -11,6 +12,9 @@ constexpr float PI = 3.14159265358979f;
 // Globalni prekidac: true = OpenMP paralelizacija ukljucena, false = sekvencijalno.
 // (omogucava poredjenje obje verzije u ISTOM programu)
 inline bool gUseOmp = false;
+
+// Globalni prekidac: true = brza FFT (tablice, blokovi kolona, bez dijeljenja), false = stara FFT.
+inline bool gFastFft = false;
 
 // In-place radix-2 FFT jedne linije. a.size() mora biti stepen dvojke.
 // inverse = true: inverzna transformacija, sa dijeljenjem sa N.
@@ -100,9 +104,6 @@ inline std::vector<cd> dft2d_naive(const std::vector<cd>& x, size_t n) {
             out[u * n + v] = cd(float(s.real()), float(s.imag()));
         }
     return out;
-<<<<<<< Updated upstream
-}
-=======
 }
 
 // ===========================================================================
@@ -396,4 +397,3 @@ inline void ifft2dRaw(std::vector<cd>& a, size_t nn) {
 }
 // Faktor kojim treba pomnoziti rezultat ifft2dRaw da se dobije suma.
 inline float ifft2dScale(size_t nn) { return gFastFft ? 1.0f : float(nn * nn); }
->>>>>>> Stashed changes

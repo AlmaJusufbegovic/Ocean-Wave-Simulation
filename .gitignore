@@ -1,14 +1,10 @@
-<<<<<<< HEAD
+# Visual Studio
 .vs/
-build/
 out/
-*.obj
-*.exe
-*.dll
 *.ipch
 *.db
 *.sqlite
-=======
+
 # Prerequisites
 *.d
 
@@ -61,7 +57,6 @@ cmake_install.cmake
 Makefile
 install_manifest.txt
 compile_commands.json
-CMakePresets.json
 
 # Temporary files
 *.tmp
@@ -78,4 +73,3 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
->>>>>>> cdf1918c6e80ff2d09e1155986da2764192d557f

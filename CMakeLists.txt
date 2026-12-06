@@ -16,9 +16,6 @@ add_executable(test_ocean src/test_ocean.cpp)
 add_executable(test_fields src/test_fields.cpp)
 
 add_executable(bench src/bench.cpp)
-<<<<<<< Updated upstream
-target_link_libraries(bench PRIVATE OpenMP::OpenMP_CXX)
-=======
 target_link_libraries(bench PRIVATE OpenMP::OpenMP_CXX)
 
 add_executable(test_fft_simd src/test_fft_simd.cpp)
@@ -32,4 +29,4 @@ target_link_libraries(test_fft_fast PRIVATE OpenMP::OpenMP_CXX)
 
 add_executable(test_opt src/test_opt.cpp)
 target_link_libraries(test_opt PRIVATE OpenMP::OpenMP_CXX)
->>>>>>> Stashed changes
+

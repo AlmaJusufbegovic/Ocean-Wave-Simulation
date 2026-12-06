@@ -1,12 +1,3 @@
-<<<<<<< Updated upstream
-// Profilisanje i poredjenje: sekvencijalno vs OpenMP (1, 2, 4, 8 niti), za tri varijante:
-//   "5 IFFT" : osnovna varijanta (computeFields)  - 5 inverznih 2D FFT-ova po frejmu
-//   "3 IFFT" : pakovana varijanta (computeFieldsPacked) - dva realna polja u jednom IFFT-u
-//   "frame"  : pun frame kao u viewer-u: pakovana kaskada 0 + pjena (Jacobijan) + kaskada 1 (nagibi)
-// Mjeri se samo racunanje (bez OpenGL-a, bez pripreme tjemena).
-// Pokretanje:  bench.exe          (puno mjerenje, oko 3 minute)
-//              bench.exe quick    (brzi probni prolaz, N = 128 i 256)
-=======
 // Matematicki benchmark i profilisanje (BEZ vizualizacije: nema OpenGL-a, nema crtanja).
 //
 // Varijante (racunanje jednog frejma):
@@ -35,7 +26,6 @@
 #else
 #include <sys/resource.h>
 #endif
->>>>>>> Stashed changes
 #include "ocean.h"
 #include <omp.h>
 #include <algorithm>
@@ -124,10 +114,6 @@ static double median(std::vector<double> v) {
 }
 
 struct Cfg { const char* name; bool omp; int threads; };
-<<<<<<< Updated upstream
-enum Variant { V_BASE = 0, V_PACKED = 1, V_FULL = 2 };
-static const char* VLABEL[] = { "5 IFFT", "3 IFFT", "frame" };
-=======
 enum Variant { V_BASE = 0, V_PACKED, V_PACKED_FAST, V_PACKED_SIMD, V_PACKED_OPT, V_FULL, V_FULL_FAST, V_FULL_SIMD, V_FULL_OPT, NVAR };
 static const char* VLABEL[NVAR] = { "5 IFFT", "3 IFFT", "3 IFFT+", "3 IFFT++", "3 IFFT+++", "frame", "frame+", "frame++", "frame+++" };
 static const char* VNAME[NVAR] = { "5ifft", "3ifft", "3ifft+", "3ifft++", "3ifft+++", "frame", "frame+", "frame++", "frame+++" };
@@ -142,7 +128,6 @@ static void setFlags(Variant v) {
     gSimd = (v == V_PACKED_SIMD || v == V_PACKED_OPT || v == V_FULL_SIMD || v == V_FULL_OPT);
     setAllOpt(isOpt(v));
 }
->>>>>>> Stashed changes
 
 struct Times {
     double spectrum = 0, prep = 0, ifft = 0, extract = 0, foam = 0, detail = 0;
@@ -153,7 +138,7 @@ struct Times {
 struct Setup {
     OceanParams p;                  // cijeli spektar (varijante 5 IFFT i 3 IFFT)
     std::vector<cd> h0;
-    OceanParams p0, p1;             // kaskade (varijanta frame)
+    OceanParams p0, p1;             // kaskade (varijante frame)
     std::vector<cd> h0a, h0b;
     std::vector<float> foam;
     OceanWorkspace wsP, ws0, ws1;   // radni prostori (varijante +++)
@@ -176,10 +161,7 @@ static Times runOnce(Variant v, Setup& s, float t) {
     auto ms = [](clk::time_point a, clk::time_point b) {
         return std::chrono::duration<double, std::milli>(b - a).count();
         };
-<<<<<<< Updated upstream
-=======
     setFlags(v);
->>>>>>> Stashed changes
     Times tm;
     FrameTimes ft;
     if (v == V_BASE) {
@@ -203,17 +185,12 @@ static Times runOnce(Variant v, Setup& s, float t) {
         }
     }
     else {
-<<<<<<< Updated upstream
-        const OceanParams& p = (v == V_PACKED) ? s.p : s.p0;
-        const std::vector<cd>& h0 = (v == V_PACKED) ? s.h0 : s.h0a;
-=======
         const bool full = isFull(v);
         const OceanParams& p = full ? s.p0 : s.p;
         const std::vector<cd>& h0 = full ? s.h0a : s.h0;
->>>>>>> Stashed changes
         const OceanFields f = computeFieldsPacked(h0, p, t, &ft);
         g_sink = g_sink + double(f.height[0]);
-        if (v == V_FULL) {
+        if (full) {
             const auto a = clk::now();
             updateFoam(f, s.p0, 1.6f, 0.016f, 0.78f, 4.0f, 1.5f, s.foam);
             const auto b = clk::now();
@@ -403,31 +380,19 @@ int main(int argc, char** argv) {
         { "omp", true, 4 },
         { "omp", true, 8 },
     };
+    const int NCFG = 5;
 
     // ---- 1) provjere ispravnosti ----
     {
         std::printf("PROVJERE ISPRAVNOSTI (N=256), AVX2 %s\n", cpuHasAvx2() ? "dostupan" : "NIJE dostupan (++ varijante koriste skalarni kod)");
         Setup s(256);
         gUseOmp = false;
-<<<<<<< Updated upstream
-=======
         gFastFft = false; gSimd = false;
->>>>>>> Stashed changes
         const OceanFields a = computeFields(s.h0, s.p, 3.0f);
         const OceanFields b = computeFieldsPacked(s.h0, s.p, 3.0f);
         std::printf("  3 IFFT naspram 5 IFFT:               h=%.1e  nagibX=%.1e  nagibZ=%.1e  Dx=%.1e  Dz=%.1e\n",
             maxRelDiff(a.height, b.height), maxRelDiff(a.slopeX, b.slopeX), maxRelDiff(a.slopeZ, b.slopeZ),
             maxRelDiff(a.dispX, b.dispX), maxRelDiff(a.dispZ, b.dispZ));
-<<<<<<< Updated upstream
-
-        gUseOmp = true;
-        omp_set_num_threads(8);
-        const OceanFields a2 = computeFields(s.h0, s.p, 3.0f);
-        const OceanFields b2 = computeFieldsPacked(s.h0, s.p, 3.0f);
-        std::printf("  OpenMP naspram sekvencijalno, 5 IFFT: %g   3 IFFT: %g\n",
-            std::max(maxRelDiff(a.height, a2.height), maxRelDiff(a.dispX, a2.dispX)),
-            std::max(maxRelDiff(b.height, b2.height), maxRelDiff(b.dispX, b2.dispX)));
-=======
         gFastFft = true;
         const OceanFields c = computeFieldsPacked(s.h0, s.p, 3.0f);
         std::printf("  brza FFT naspram stare FFT:          h=%.1e  nagibX=%.1e  nagibZ=%.1e  Dx=%.1e  Dz=%.1e\n",
@@ -468,7 +433,6 @@ int main(int argc, char** argv) {
             std::max(maxRelDiff(b.height, b2.height), maxRelDiff(b.dispX, b2.dispX)),
             std::max(maxRelDiff(c.height, c2.height), maxRelDiff(c.dispX, c2.dispX)),
             std::max(maxRelDiff(d.height, d2.height), maxRelDiff(d.dispX, d2.dispX)));
->>>>>>> Stashed changes
 
         // pjena i kaskada 1: sekvencijalno naspram OpenMP
         std::vector<float> foamSeq(256 * 256, 0.0f), foamOmp(256 * 256, 0.0f);
@@ -482,24 +446,12 @@ int main(int argc, char** argv) {
         const std::vector<float> dOmp = computeSlopesRG(s.h0b, s.p1, 3.0f);
         std::printf("  OpenMP naspram sekvencijalno, pjena: %g   kaskada 1 (nagibi): %g\n\n",
             maxRelDiff(foamSeq, foamOmp), maxRelDiff(dSeq, dOmp));
-<<<<<<< Updated upstream
-=======
         gFastFft = false; gSimd = false; setAllOpt(false);
->>>>>>> Stashed changes
     }
 
     // ---- 2) mjerenja vremena ----
     FILE* csv = std::fopen("bench_results.csv", "w");
     if (csv)
-<<<<<<< Updated upstream
-        std::fprintf(csv, "N;varijanta;nacin;niti;spektar_ms;priprema_ms;ifft_ms;izvlacenje_ms;pjena_ms;detalji_ms;ukupno_ms;ubrzanje;efikasnost;ubrzanje_naspram_osnovne_seq\n");
-
-    std::printf("MJERENJE: %d zagrijavanja, %d ponavljanja, medijan, sve u ms%s\n", warmup, repsFinal, quick ? "  [quick]" : "");
-    std::printf("Varijante: '5 IFFT' = osnovna, '3 IFFT' = pakovana, 'frame' = pakovana + pjena + kaskada 1\n");
-    std::printf("'ubrz.' = naspram iste varijante sekvencijalno, 'vs osn.' = naspram osnovne (5 IFFT) sekvencijalne\n");
-    std::printf("%-4s %-6s %-4s %2s | %6s %6s %7s %6s %6s %6s | %8s | %6s %5s | %7s\n",
-        "N", "var.", "nac.", "ni", "spekt", "prip.", "ifft", "izvl.", "pjena", "detalj", "ukupno", "ubrz.", "efik.", "vs osn.");
-=======
         std::fprintf(csv, "N;varijanta;nacin;niti;spektar_ms;priprema_ms;ifft_ms;izvlacenje_ms;pjena_ms;detalji_ms;ukupno_ms;ubrzanje;efikasnost;ubrzanje_naspram_osnovne_seq;naspram_prethodnog_koraka\n");
 
     std::printf("MJERENJE: %d zagrijavanja, %d ponavljanja, medijan, sve u ms%s\n", warmup, repsFinal, quick ? "  [quick]" : "");
@@ -507,7 +459,6 @@ int main(int argc, char** argv) {
     std::printf("'ubrz.' = naspram iste varijante sekvencijalno, 'vs osn.' = naspram osnovne sekvencijalne, 'korak' = naspram prethodnog koraka optimizacije\n");
     std::printf("%-4s %-8s %-4s %2s | %6s %6s %7s %6s %6s %6s | %8s | %6s %5s | %7s %6s\n",
         "N", "var.", "nac.", "ni", "spekt", "prip.", "ifft", "izvl.", "pjena", "detalj", "ukupno", "ubrz.", "efik.", "vs osn.", "korak");
->>>>>>> Stashed changes
 
     // prolaz 0 samo "zagrijava" procesor (frekvencija, kesevi) i ne ispisuje se
     for (int pass = 0; pass < 2; ++pass) {
@@ -516,10 +467,12 @@ int main(int argc, char** argv) {
         for (size_t N : sizes) {
             Setup s(N);
             double baseSeqTotal = 0;
-            for (int vi = 0; vi < 3; ++vi) {
+            double totals[NVAR][NCFG] = {};
+            for (int vi = 0; vi < NVAR; ++vi) {
                 const Variant v = Variant(vi);
                 double seqTotal = 0;
-                for (const Cfg& cfg : cfgs) {
+                for (int ci = 0; ci < NCFG; ++ci) {
+                    const Cfg& cfg = cfgs[ci];
                     gUseOmp = cfg.omp;
                     omp_set_num_threads(cfg.threads);
                     for (int i = 0; i < warmup; ++i) runOnce(v, s, 1.0f);
@@ -532,6 +485,7 @@ int main(int argc, char** argv) {
                         vt.push_back(tm.total());
                     }
                     const double total = median(vt);
+                    totals[vi][ci] = total;
                     if (!cfg.omp) {
                         seqTotal = total;
                         if (v == V_BASE) baseSeqTotal = total;
@@ -541,15 +495,10 @@ int main(int argc, char** argv) {
                     const double vsBase = baseSeqTotal / total;
                     if (!show) continue;
 
-<<<<<<< Updated upstream
-                    const bool full = (v == V_FULL);
-                    char foamS[16], detS[16];
-=======
                     const bool full = isFull(v);
                     const int ref = VREF[vi];
                     const double step = ref >= 0 ? totals[ref][ci] / total : 0.0;
                     char foamS[16], detS[16], stepS[16];
->>>>>>> Stashed changes
                     if (full) {
                         std::snprintf(foamS, sizeof(foamS), "%6.2f", median(vfo));
                         std::snprintf(detS, sizeof(detS), "%6.2f", median(vd));
@@ -558,35 +507,22 @@ int main(int argc, char** argv) {
                         std::snprintf(foamS, sizeof(foamS), "%6s", "-");
                         std::snprintf(detS, sizeof(detS), "%6s", "-");
                     }
-<<<<<<< Updated upstream
-                    std::printf("%-4zu %-6s %-4s %2d | %6.2f %6.2f %7.2f %6.2f %s %s | %8.2f | %5.2fx %4.0f%% | %6.2fx\n",
-                        N, VLABEL[vi], cfg.name, cfg.threads, median(vs), median(vp), median(vf), median(ve),
-                        foamS, detS, total, speedup, eff * 100.0, vsBase);
-=======
                     if (ref >= 0) std::snprintf(stepS, sizeof(stepS), "%5.2fx", step);
                     else std::snprintf(stepS, sizeof(stepS), "%6s", "-");
                     std::printf("%-4zu %-8s %-4s %2d | %6.2f %6.2f %7.2f %6.2f %s %s | %8.2f | %5.2fx %4.0f%% | %6.2fx %s\n",
                         N, VLABEL[vi], cfg.name, cfg.threads, median(vs), median(vp), median(vf), median(ve),
                         foamS, detS, total, speedup, eff * 100.0, vsBase, stepS);
->>>>>>> Stashed changes
                     if (csv)
-                        std::fprintf(csv, "%zu;%s;%s;%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f\n", N, VLABEL[vi],
+                        std::fprintf(csv, "%zu;%s;%s;%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f\n", N, VLABEL[vi],
                             cfg.name, cfg.threads, median(vs), median(vp), median(vf), median(ve),
-<<<<<<< Updated upstream
-                            full ? median(vfo) : 0.0, full ? median(vd) : 0.0, total, speedup, eff, vsBase);
-=======
                             full ? median(vfo) : 0.0, full ? median(vd) : 0.0, total, speedup, eff, vsBase,
                             ref >= 0 ? step : 0.0);
->>>>>>> Stashed changes
                 }
                 if (show) std::printf("\n");
             }
         }
     }
-<<<<<<< Updated upstream
-=======
     gFastFft = false; gSimd = false; setAllOpt(false);
->>>>>>> Stashed changes
     if (csv) std::fclose(csv);
     std::printf("Rezultati su snimljeni u bench_results.csv (checksum %g)\n", double(g_sink));
     return 0;

@@ -13,18 +13,10 @@
 //   LIJEVO / DESNO           : brzina vjetra -/+ 1 m/s
 //   GORE / DOLJE             : choppiness (lambda) +/- 0.1
 //   [  i  ]                  : prag pjene (manje / vise pjene)
-<<<<<<< Updated upstream
-//   G                        : pjena on/off            D : sitni detalji (kaskada 1) on/off
-//   B                        : rasipanje svjetlosti u talasima (SSS) on/off
-//   T                        : providnost (plitka voda sa dnom) on/off
-//   S                        : kapljice (prskanje) on/off
-//   O                        : OpenMP on/off           F : wireframe        P : pauza     ESC : izlaz
-=======
 //   G pjena   D detalji   B rasipanje svjetlosti (SSS)   T providnost   S kapljice
 //   H novi / prijasnji izgled   C oblaci   , i . ekspozicija -/+   - i = dubina dna -/+
 //   O OpenMP   X brza FFT   V SIMD (AVX2)   K cetiri dodatne optimizacije (spektar, FFT, bafer, pjena)
 //   F wireframe   P pauza   ESC izlaz
->>>>>>> Stashed changes
 
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
@@ -566,14 +558,11 @@ static void onKey(GLFWwindow* w, int key, int, int action, int) {
     if (key == GLFW_KEY_B) gSSSOn = !gSSSOn;
     if (key == GLFW_KEY_T) gShallowOn = !gShallowOn;
     if (key == GLFW_KEY_S) gSprayOn = !gSprayOn;
-<<<<<<< Updated upstream
-=======
     if (key == GLFW_KEY_X) gFastFft = !gFastFft;
     if (key == GLFW_KEY_V) gSimd = !gSimd;
     if (key == GLFW_KEY_K) setAllOpt(!gOpt.workspace);
     if (key == GLFW_KEY_H) gNewLook = !gNewLook;
     if (key == GLFW_KEY_C) gClouds = !gClouds;
->>>>>>> Stashed changes
 }
 
 // Parametri obje kaskade za zadanu brzinu vjetra. Visina valova se kalibrise tako da
@@ -646,12 +635,9 @@ int main() {
     glfwSetScrollCallback(win, onScroll);
     glfwSetKeyCallback(win, onKey);
     gUseOmp = true;
-<<<<<<< Updated upstream
-=======
     gFastFft = true;   // brza FFT (tablice, blokovi kolona); tipka X vraca staru za poredjenje
     gSimd = true;      // SIMD (AVX2) u FFT-u, ako je dostupan; tipka V ga iskljucuje
     setAllOpt(true);   // spojeni prolaz FFT-a, AVX2 spektar, radni prostor, updateFoam bez %; tipka K ih iskljucuje
->>>>>>> Stashed changes
 
     // programi: prijasnji izgled (STARI) i novi izgled (NOVI)
     const std::string oldSkyFn = OLD_SKY_FN;
@@ -939,25 +925,15 @@ int main() {
         ++frames;
         titleTimer += dt;
         if (titleTimer >= 0.5) {
-<<<<<<< Updated upstream
-            char title[320];
-            std::snprintf(title, sizeof(title),
-                "Ocean | %zu+%zu | %.0f FPS | CPU %.1f ms | OpenMP %s (%d) | vjetar %.0f m/s | lambda %.1f | pjena %s (prag %.2f) | detalji %s | SSS %s | providnost %s | kapljice %s",
-=======
             char title[560];
             std::snprintf(title, sizeof(title),
                 "Ocean | %zu+%zu | %.0f FPS | CPU %.1f ms | OpenMP %s (%d) | vjetar %.0f m/s | lambda %.1f | pjena %s (prag %.2f) | detalji %s | SSS %s | providnost %s | kapljice %s | brza FFT %s | SIMD %s | optimizacije %s | izgled %s | oblaci %s | ekspozicija %.2f",
->>>>>>> Stashed changes
                 N, DETAIL_N, double(frames) / titleTimer, computeAccum / frames,
                 gUseOmp ? "ON" : "OFF", gUseOmp ? omp_get_max_threads() : 1,
                 double(gWind), double(gLambda), gFoamOn ? "ON" : "OFF", double(gFoamBias),
                 gDetailOn ? "ON" : "OFF", gSSSOn ? "ON" : "OFF", gShallowOn ? "ON" : "OFF",
-<<<<<<< Updated upstream
-                gSprayOn ? "ON" : "OFF");
-=======
                 gSprayOn ? "ON" : "OFF", gFastFft ? "ON" : "OFF",
                 (gSimd && cpuHasAvx2()) ? "ON" : "OFF", gOpt.workspace ? "ON" : "OFF", gNewLook ? "NOVI" : "STARI", gClouds ? "ON" : "OFF", double(gExposure));
->>>>>>> Stashed changes
             glfwSetWindowTitle(win, title);
             titleTimer = 0.0;
             computeAccum = 0.0;
