@@ -39,10 +39,10 @@ int main() {
     OceanWorkspace w0; const OceanFields ref = computeFieldsPackedWs(h0, p, 3.0f, w0);
     const OceanFields orig = computeFieldsPacked(h0, p, 3.0f);
     std::printf("Ws (sve OFF) naspram computeFieldsPacked: h %.1e dx %.1e (treba 0)\n", rel(ref.height, orig.height), rel(ref.dispX, orig.dispX));
-    const char* names[4] = { "fftFused", "spectrum", "workspace", "foam" };
-    for (int k = 0; k < 4; ++k) {
+    const char* names[5] = { "fftFused", "spectrum", "workspace", "foam", "colVec" };
+    for (int k = 0; k < 5; ++k) {
         setAllOpt(false);
-        (k == 0 ? gOpt.fftFused : k == 1 ? gOpt.spectrum : k == 2 ? gOpt.workspace : gOpt.foam) = true;
+        (k == 0 ? gOpt.fftFused : k == 1 ? gOpt.spectrum : k == 2 ? gOpt.workspace : k == 3 ? gOpt.foam : gOpt.colVec) = true;
         OceanWorkspace w; const OceanFields f = computeFieldsPackedWs(h0, p, 3.0f, w);
         std::printf("samo %-9s: h %.1e sx %.1e sz %.1e dx %.1e dz %.1e\n", names[k], rel(ref.height, f.height), rel(ref.slopeX, f.slopeX), rel(ref.slopeZ, f.slopeZ), rel(ref.dispX, f.dispX), rel(ref.dispZ, f.dispZ));
     }

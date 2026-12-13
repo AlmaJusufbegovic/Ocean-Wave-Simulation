@@ -214,9 +214,11 @@ inline bool gSimd = false;
 //   spectrum  : AVX2 spektar (vektorski sin/cos) spojen sa pripremom spektara nagiba i pomaka u jedan prolaz
 //   workspace : ponovna upotreba bafera izmedju frejmova (nema alokacija, nema stranicnih gresaka)
 //   foam      : updateFoam bez operatora % (indeksi redova izvan petlje, granicne kolone posebno)
-struct OptFlags { bool fftFused = false, spectrum = false, workspace = false, foam = false; };
+//   colVec    : kolone se obradjuju vertikalnim SIMD-om: blok kolona se kopira (uz bit-reversal redova) u tile
+//               po redovima, a svaki leptir obradjuje 8 (ili 4) kolona odjednom; nema transponovanja
+struct OptFlags { bool fftFused = false, spectrum = false, workspace = false, foam = false, colVec = false; };
 inline OptFlags gOpt;
-inline void setAllOpt(bool on) { gOpt.fftFused = gOpt.spectrum = gOpt.workspace = gOpt.foam = on; }
+inline void setAllOpt(bool on) { gOpt.fftFused = gOpt.spectrum = gOpt.workspace = gOpt.foam = gOpt.colVec = on; }
 
 inline bool cpuHasAvx2() {
 #if OCEAN_X86
@@ -325,6 +327,57 @@ inline void fftFusedAvx2(cd* a, const FftPlan& p, bool inverse) {
 }
 #endif
 
+#if OCEAN_X86
+// Kolone, vertikalni SIMD. Blok od BC = 4*V susjednih kolona (jedan red bloka je BC kompleksnih brojeva,
+// V 256-bitnih vektora) kopira se u tile po REDOVIMA, i to odmah u bit-reversal redoslijedu
+// (tile[rev[r]]). Leptiri se zatim rade izmedju redova tile-a: jedan leptir obradjuje svih BC kolona,
+// a twiddle faktor je isti za sve kolone (broadcast). Nema transponovanja, nema skalarnih faza.
+template <int V>
+OCEAN_TARGET_AVX2
+inline void fftColumnBlockAvx2(cd* a, size_t nn, size_t c0, const FftPlan& p, bool inverse, cd* tile) {
+    constexpr size_t BC = size_t(4 * V);
+    const size_t n = p.n;
+    for (size_t r = 0; r < n; ++r) {                         // ucitaj (red r -> red rev[r])
+        const float* src = reinterpret_cast<const float*>(a + r * nn + c0);
+        float* dst = reinterpret_cast<float*>(tile + size_t(p.rev[r]) * BC);
+        for (int v = 0; v < V; ++v) _mm256_storeu_ps(dst + 8 * v, _mm256_loadu_ps(src + 8 * v));
+    }
+    float* f = reinterpret_cast<float*>(tile);
+    const __m256 sign = _mm256_set1_ps(inverse ? -0.0f : 0.0f);
+    for (size_t len = 2; len <= n; len <<= 1) {
+        const size_t half = len >> 1;
+        const cd* tw = &p.tw[half - 1];
+        for (size_t i = 0; i < n; i += len)
+            for (size_t k = 0; k < half; ++k) {
+                float* x = f + 2 * (i + k) * BC;
+                float* y = f + 2 * (i + k + half) * BC;
+                const __m256 wr = _mm256_set1_ps(tw[k].real());
+                const __m256 wi = _mm256_xor_ps(_mm256_set1_ps(tw[k].imag()), sign);
+                for (int v = 0; v < V; ++v) {
+                    const __m256 xv = _mm256_loadu_ps(x + 8 * v);
+                    const __m256 yv = _mm256_loadu_ps(y + 8 * v);
+                    const __m256 ys = _mm256_permute_ps(yv, 0xB1);
+                    const __m256 t = _mm256_addsub_ps(_mm256_mul_ps(yv, wr), _mm256_mul_ps(ys, wi));
+                    _mm256_storeu_ps(x + 8 * v, _mm256_add_ps(xv, t));
+                    _mm256_storeu_ps(y + 8 * v, _mm256_sub_ps(xv, t));
+                }
+            }
+    }
+    for (size_t r = 0; r < n; ++r) {                         // vrati
+        const float* src = reinterpret_cast<const float*>(tile + r * BC);
+        float* dst = reinterpret_cast<float*>(a + r * nn + c0);
+        for (int v = 0; v < V; ++v) _mm256_storeu_ps(dst + 8 * v, _mm256_loadu_ps(src + 8 * v));
+    }
+}
+
+// Mnozenje niza skalarom (AVX2); n je broj floatova (djeljiv sa 8).
+OCEAN_TARGET_AVX2
+inline void scaleArrayAvx2(float* p, size_t n, float s) {
+    const __m256 vs = _mm256_set1_ps(s);
+    for (size_t i = 0; i < n; i += 8) _mm256_storeu_ps(p + i, _mm256_mul_ps(_mm256_loadu_ps(p + i), vs));
+}
+#endif
+
 // 1D FFT jedne linije od plan.n elemenata, na mjestu, BEZ normalizacije.
 inline void fftPlanned(cd* a, const FftPlan& p, bool inverse) {
 #if OCEAN_X86
@@ -347,7 +400,14 @@ inline void fftPlanned(cd* a, const FftPlan& p, bool inverse) {
 inline void fft2d_fast(std::vector<cd>& a, size_t nn, bool inverse, bool normalize = false) {
     const FftPlan& plan = fftPlan(nn);          // izvan paralelnog regiona
     const int n = int(nn);
+#if OCEAN_X86
+    const bool colVec = gSimd && gOpt.colVec && n >= 8 && cpuHasAvx2();
+    const int V = (n <= 256) ? 2 : 1;           // blok je 8 (V=2) ili 4 (V=1) kolone; tile je najvise 16 KB (stane u L1)
+    const int Bc = colVec ? 4 * V : (n >= 8 ? 8 : n);
+#else
+    const bool colVec = false;
     const int Bc = n >= 8 ? 8 : n;              // blok kolona
+#endif
     const int nb = n / Bc;
 #pragma omp parallel if(gUseOmp)
     {
@@ -371,6 +431,13 @@ inline void fft2d_fast(std::vector<cd>& a, size_t nn, bool inverse, bool normali
 #pragma omp for
         for (int cb = 0; cb < nb; ++cb) {
             const size_t c0 = size_t(cb) * size_t(Bc);
+#if OCEAN_X86
+            if (colVec) {                                         // vertikalni SIMD (bez transponovanja)
+                if (V == 2) fftColumnBlockAvx2<2>(a.data(), nn, c0, plan, inverse, tile);
+                else        fftColumnBlockAvx2<1>(a.data(), nn, c0, plan, inverse, tile);
+                continue;
+            }
+#endif
             for (size_t r = 0; r < nn; ++r)                       // ucitaj blok kolona
                 for (int j = 0; j < Bc; ++j)
                     tile[size_t(j) * nn + r] = a[r * nn + c0 + size_t(j)];
@@ -383,9 +450,19 @@ inline void fft2d_fast(std::vector<cd>& a, size_t nn, bool inverse, bool normali
     }
     if (normalize) {
         const float inv = 1.0f / float(nn * nn);
-        const int total = int(nn * nn);
+        const size_t total = nn * nn;
+#if OCEAN_X86
+        if (gSimd && cpuHasAvx2() && (2 * total) % 4096 == 0) {     // AVX2, blokovi od 4096 floatova po niti
+            float* f = reinterpret_cast<float*>(a.data());
+            const int chunks = int((2 * total) / 4096);               // brojac ostaje int (OpenMP 2.0 u MSVC-u), a
+#pragma omp parallel for if(gUseOmp)                      // pomaci se racunaju u size_t
+            for (int ch = 0; ch < chunks; ++ch) scaleArrayAvx2(f + size_t(ch) * 4096, 4096, inv);
+            return;
+        }
+#endif
+        const int tot = int(total);
 #pragma omp parallel for if(gUseOmp)
-        for (int i = 0; i < total; ++i) a[size_t(i)] *= inv;
+        for (int i = 0; i < tot; ++i) a[size_t(i)] *= inv;
     }
 }
 

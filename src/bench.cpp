@@ -8,14 +8,15 @@
 //   "frame"    pun frame (pakovana kaskada 0 + pjena + kaskada 1), stara FFT
 //   "frame+"   isto, brza FFT
 //   "frame++"  isto, brza FFT + SIMD (AVX2)
-//   "3 IFFT+++" / "frame+++"  sve cetiri dodatne optimizacije (vidi gOpt u fft.h): spojeni prolaz FFT-a,
-//              AVX2 spektar + priprema, radni prostor (ponovna upotreba bafera), updateFoam bez %
+//   "3 IFFT+++" / "frame+++"  sve dodatne optimizacije (vidi gOpt u fft.h): spojeni prolaz FFT-a,
+//              AVX2 spektar + priprema, radni prostor (ponovna upotreba bafera), updateFoam bez %,
+//              vertikalni SIMD kolona
 //
 // Nacini pokretanja:
 //   bench.exe                      puno mjerenje vremena (nekoliko minuta)
 //   bench.exe quick                brzi probni prolaz (N = 128 i 256)
 //   bench.exe mem [N]              profil MEMORIJE: alokacije, stranicne greske, radni skup (N = 256 podrazumijevano)
-//   bench.exe ablate [N]           doprinos svake od cetiri optimizacije (frame+++ sa po jednom iskljucenom)
+//   bench.exe ablate [N]           doprinos svake od pet optimizacija (frame+++ sa po jednom iskljucenom)
 //   bench.exe profile V N S T      samo JEDNA varijanta, N, S sekundi, T niti (za uProf; V = 5ifft, 3ifft, 3ifft+,
 //                                  3ifft++, 3ifft+++, frame, frame+, frame++, frame+++), npr.  bench.exe profile frame++ 256 40 8
 #ifdef _WIN32
@@ -307,7 +308,7 @@ static int runMem(int argc, char** argv) {
 }
 
 // ---------------------------------------------------------------------------
-// Nacin "ablate": doprinos svake od cetiri optimizacije. Mjeri se frame+++ (sve ukljuceno), zatim
+// Nacin "ablate": doprinos svake od pet optimizacija (gOpt). Mjeri se frame+++ (sve ukljuceno), zatim
 // svaka optimizacija pojedinacno iskljucena i na kraju sve iskljuceno (= frame++).
 // ---------------------------------------------------------------------------
 static int runAblate(int argc, char** argv) {
@@ -322,6 +323,7 @@ static int runAblate(int argc, char** argv) {
         { "bez AVX2 spektra + pripreme", 1 },
         { "bez radnog prostora", 2 },
         { "bez updateFoam bez %", 3 },
+        { "bez vertikalnog SIMD-a kolona", 4 },
         { "sve iskljuceno (= frame++)", 9 },
     };
     const int NR = int(sizeof(rows) / sizeof(rows[0]));
@@ -340,6 +342,7 @@ static int runAblate(int argc, char** argv) {
                 else if (rows[ri].off == 1) gOpt.spectrum = false;
                 else if (rows[ri].off == 2) gOpt.workspace = false;
                 else if (rows[ri].off == 3) gOpt.foam = false;
+                else if (rows[ri].off == 4) gOpt.colVec = false;
                 std::vector<double> v;
                 for (int i = 0; i < warm + reps; ++i) {
                     // putevi radnog prostora se koriste u svim redovima; bez optimizacije alociraju nove nizove
