@@ -332,7 +332,7 @@ static int runAblate(int argc, char** argv) {
     for (int round = -1; round < rounds; ++round) {         // krug -1 samo zagrijava procesor
         for (int ri = 0; ri < NR; ++ri)
             for (int ti = 0; ti < 2; ++ti) {
-                const int threads = ti == 0 ? 1 : 8;
+                const int threads = ti == 0 ? 1 : 4; //novo za Intel procesor
                 gUseOmp = threads > 1;
                 omp_set_num_threads(threads);
                 Setup s(N);
