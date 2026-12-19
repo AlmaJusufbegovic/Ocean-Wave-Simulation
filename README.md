@@ -149,7 +149,7 @@ Ubrzanja su računata unutar iste sesije mjerenja; apsolutna vremena variraju iz
 
 ## Licenca
 
-Projekat je rađen u sklopu pohađanja kursa *Paralelizacija računarskih sistema* na *Elektrotehničkom fakultetu u Sarajevu* u prvom semestru drugog ciklusa na odsjeku *Računarstvo i Informatika*
+Projekat je rađen u sklopu pohađanja kursa *Paralelni računarski sistemi* na *Elektrotehničkom fakultetu u Sarajevu* u prvom semestru drugog ciklusa odsjeka *Računarstvo i Informatika*
 
 ## Autori
 Ovaj projekat su razvile:
